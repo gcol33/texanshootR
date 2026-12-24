@@ -29,6 +29,11 @@ consent_status <- function(d) {
   "ask"
 }
 
+ask_yes_no <- function(prompt) {
+  ans <- tolower(trimws(readline(prompt)))
+  isTRUE(ans %in% c("y", "yes"))
+}
+
 consent_ok <- function(d) {
   status <- consent_status(d)
   if (status != "ask") return(status == "granted")
@@ -37,10 +42,15 @@ consent_ok <- function(d) {
     "texanshootR would like to persist career data to:\n  ", d,
     "\nAllow? [y/N]: "
   )
-  ans <- tolower(trimws(readline(prompt)))
-  ok <- isTRUE(ans %in% c("y", "yes"))
+  ok <- ask_yes_no(prompt)
   if (!ok) .tx$consent_declined <- c(.tx$consent_declined, d)
   ok
+}
+
+# Drop the remembered "no" for `d`, so the next save asks again.
+forget_declined_consent <- function(d) {
+  .tx$consent_declined <- setdiff(.tx$consent_declined, d)
+  invisible()
 }
 
 # One clause naming why nothing is saved, or NULL when saving works (or

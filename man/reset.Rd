@@ -28,3 +28,9 @@ These functions remove pieces of the persistent save written under
 sessions; pass \code{force = TRUE} to suppress the prompt. Non-interactive
 sessions require \code{force = TRUE}.
 }
+\details{
+\code{reset_career()} and \code{reset_all()} also remove the saved consent to
+write to that directory, and forget a save prompt that was declined
+earlier in the session. The next save asks again, unless
+\code{options(texanshootR.consent = TRUE)} is set.
+}

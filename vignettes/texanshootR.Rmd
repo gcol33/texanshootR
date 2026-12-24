@@ -160,8 +160,9 @@ selection with `wardrobe(slot, id)`.
 
 The researcher profile persists under
 `tools::R_user_dir("texanshootR", "data")` as flat YAML. The first
-interactive save prompts before writing anything to disk. Decline the
-prompt, or opt out entirely with:
+interactive save prompts before writing anything to disk. A declined
+prompt holds for the rest of the session; `reset_all()` makes the next
+save ask again. Decline the prompt, or opt out entirely with:
 
 ```{r}
 options(texanshootR.save_enabled = FALSE)

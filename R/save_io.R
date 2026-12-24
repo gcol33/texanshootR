@@ -20,21 +20,16 @@ save_dir <- function() {
   tools::R_user_dir("texanshootR", which = "data")
 }
 
-# Ensure save dir exists with consent.
+# Ensure the save dir, its runs folder and meta.json exist, with consent.
+# An existing directory is no consent by itself: it may be empty, or hold
+# files that are not a save. Only meta.json records a granted consent.
 ensure_save_dir <- function() {
   d <- save_dir()
   if (is.null(d)) return(NULL)
-  if (!dir.exists(d)) {
-    if (!consent_ok(d)) return(NULL)
-    dir.create(file.path(d, "runs"), recursive = TRUE, showWarnings = FALSE)
+  if (!consent_ok(d)) return(NULL)
+  dir.create(file.path(d, "runs"), recursive = TRUE, showWarnings = FALSE)
+  if (!file.exists(file.path(d, "meta.json"))) {
     write_meta_file(default_meta(d), d)
-  } else {
-    if (!file.exists(file.path(d, "meta.json"))) {
-      write_meta_file(default_meta(d), d)
-    }
-    if (!dir.exists(file.path(d, "runs"))) {
-      dir.create(file.path(d, "runs"), showWarnings = FALSE)
-    }
   }
   d
 }
@@ -88,7 +83,7 @@ read_meta <- function() {
 }
 
 # Goes through ensure_save_dir() like every other writer, so the save
-# directory is only ever created after consent_ok().
+# directory is only ever written to after consent_ok().
 write_meta <- function(meta) {
   d <- ensure_save_dir()
   if (is.null(d)) return(invisible(NULL))
