@@ -675,7 +675,7 @@ finalize_run <- function(state, df, outcome, predictors, results, trace,
   # `reviewer_outcome` stays NA on the run until materialize_reviewer_outcome()
   # fires from inside the generator.
 
-  run_id <- format(state$started, "%Y%m%d-%H%M%S")
+  run_id <- unique_run_id(state$started)
   search_summary <- summarise_trace(trace)
   shippable <- !is.null(highlight) &&
                is.finite(highlight$p_value %||% NA_real_) &&
@@ -759,6 +759,25 @@ finalize_run <- function(state, df, outcome, predictors, results, trace,
 
 numeric_summary <- function(df) {
   out <- list()
+# Run identifier: the start time to the second, plus a counter suffix
+# ("-2", "-3", ...) when that second already holds a run, either issued
+# earlier in this session or stored in the save directory. The id names
+# the run record file and the active chain, so two runs must never
+# share one.
+unique_run_id <- function(started) {
+  base  <- format(started, "%Y%m%d-%H%M%S")
+  taken <- c(.tx$run_ids_issued,
+             sub("\\.rds$", "", basename(list_run_records())))
+  id <- base
+  n  <- 1L
+  while (id %in% taken) {
+    n  <- n + 1L
+    id <- sprintf("%s-%d", base, n)
+  }
+  .tx$run_ids_issued <- c(.tx$run_ids_issued, id)
+  id
+}
+
   for (n in names(df)) {
     x <- df[[n]]
     if (is.numeric(x)) {

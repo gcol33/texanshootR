@@ -144,3 +144,35 @@ test_that("a backquoted outcome is carried by its column name", {
                                              "default")
   expect_equal(parsed$outcome, "miles per gallon")
 })
+
+test_that("runs started in the same second get distinct ids and records", {
+  d <- file.path(tempfile("tx-runid-"), "texanshootR")
+  withr::local_options(texanshootR.save_dir = d, texanshootR.consent = TRUE)
+  started <- as.POSIXct("2031-03-04 05:06:07", tz = "UTC")
+  finish <- function() {
+    state <- list(seed = 1L, started = started, spec_count = 0L,
+                  derived_used = FALSE, modifiers = list(), events = list(),
+                  displayed_messages = character(),
+                  recent_buf = texanshootR:::read_recent_buffer(),
+                  stopped_early = FALSE, resolved_at_progress = NA_real_,
+                  ultra_rare_seen = FALSE, peak_severity = 0L,
+                  peak_severity_before_resolve = 0L)
+    texanshootR:::finalize_run(state, mtcars, "mpg", "wt", results = list(),
+                               trace = list(), ui = NULL, open_tui = FALSE)
+  }
+  ids <- c(finish()$run_id, finish()$run_id, finish()$run_id)
+  base <- format(started, "%Y%m%d-%H%M%S")
+  expect_equal(ids, c(base, paste0(base, "-2"), paste0(base, "-3")))
+  expect_setequal(list.files(file.path(d, "runs")), paste0(ids, ".rds"))
+  expect_equal(texanshootR:::read_meta()$runs_count, 3L)
+})
+
+test_that("a run id already stored on disk is not reused by a new session", {
+  d <- file.path(tempfile("tx-runid-"), "texanshootR")
+  withr::local_options(texanshootR.save_dir = d, texanshootR.consent = TRUE)
+  texanshootR:::ensure_save_dir()
+  started <- as.POSIXct("2032-03-04 05:06:07", tz = "UTC")
+  base <- format(started, "%Y%m%d-%H%M%S")
+  saveRDS(list(run_id = base), file.path(d, "runs", paste0(base, ".rds")))
+  expect_equal(texanshootR:::unique_run_id(started), paste0(base, "-2"))
+})
