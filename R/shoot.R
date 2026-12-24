@@ -545,7 +545,11 @@ parse_shoot_inputs <- function(df, formula, depth) {
     # own text. The outcome is then a column in every case, which is what
     # restrictions, outcome constructions and outcome coercions act on.
     if (!is.name(lhs)) df[[outcome]] <- y
-    predictors <- setdiff(all.vars(stats::delete.response(tt)),
+    # The expanded right-hand side still names what the formula removes
+    # (`. - x`); the term labels list only the terms that remain.
+    kept <- all.vars(str2expression(attr(tt, "term.labels")))
+    predictors <- setdiff(intersect(all.vars(stats::delete.response(tt)),
+                                    kept),
                           all.vars(lhs))
   }
   list(df = df, outcome = outcome, predictors = predictors)

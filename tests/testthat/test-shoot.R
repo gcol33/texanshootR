@@ -176,3 +176,22 @@ test_that("a run id already stored on disk is not reused by a new session", {
   saveRDS(list(run_id = base), file.path(d, "runs", paste0(base, ".rds")))
   expect_equal(texanshootR:::unique_run_id(started), paste0(base, "-2"))
 })
+
+test_that("terms removed with `-` are not predictors", {
+  preds <- function(f) {
+    texanshootR:::parse_shoot_inputs(mtcars, f, "default")$predictors
+  }
+  expect_equal(preds(mpg ~ . - wt), setdiff(names(mtcars), c("mpg", "wt")))
+  expect_equal(preds(mpg ~ . - wt - hp),
+               setdiff(names(mtcars), c("mpg", "wt", "hp")))
+  # A variable stays while any remaining term uses it.
+  expect_equal(preds(mpg ~ wt * hp - wt), c("wt", "hp"))
+  # The order follows the formula, also where terms() sorts by degree.
+  expect_equal(preds(mpg ~ wt:hp + disp), c("wt", "hp", "disp"))
+  expect_equal(preds(mpg ~ log(wt) + hp - 1), c("wt", "hp"))
+
+  d <- mtcars
+  names(d)[names(d) == "wt"] <- "my wt"
+  parsed <- texanshootR:::parse_shoot_inputs(d, mpg ~ . - `my wt`, "default")
+  expect_equal(parsed$predictors, setdiff(names(d), c("mpg", "my wt")))
+})
