@@ -19,6 +19,17 @@
   prompt, `texanshootR.save_enabled = FALSE`) no longer announces
   "Publication chain opened"; the run and the `abstract()` error both
   say why nothing is saved.
+* `shoot()`: a term removed in the formula (`y ~ . - x`) is no longer
+  used as a predictor.
+* An existing save directory without `meta.json` is no longer written to
+  without consent; the save prompt (or
+  `options(texanshootR.consent = TRUE)`) applies there as well.
+* A save prompt answered with "no" holds for the rest of the session.
+  `reset_career()` and `reset_all()` forget that answer, so the next save
+  asks again.
+* `progress()` lists the gated functions in the order in which they
+  unlock, and `presentation()` with the tier at which it unlocks
+  (Postdoc).
 * `log` and `sqrt` transforms of a predictor with values outside their
   domain no longer emit "NaNs produced" warnings.
 
