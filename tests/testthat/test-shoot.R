@@ -56,3 +56,43 @@ test_that("typing +derived_metrics mid-run engages the escalation phase", {
   expect_s3_class(run, "tx_run")
   expect_true("derived_metrics" %in% (run$modifiers_used %||% character()))
 })
+
+test_that("a `.` on the formula right-hand side expands to the other columns", {
+  parsed <- texanshootR:::parse_shoot_inputs(mtcars, mpg ~ ., "default")
+  expect_equal(parsed$outcome, "mpg")
+  expect_setequal(parsed$predictors, setdiff(names(mtcars), "mpg"))
+
+  run <- shoot(mtcars, mpg ~ ., depth = "demo", seed = 1)
+  expect_s3_class(run, "tx_run")
+  expect_equal(run$spec_count, 1L)
+})
+
+test_that("shoot() returns once the budget is spent when no spec can be built", {
+  withr::local_options(texanshootR.budget = 1)
+  df <- data.frame(y = c(0.3, -1.2, 0.8, 1.9, -0.4, 0.1, 2.2, -0.7))
+  # Guard: the pre-fix loop never left the fit phase on this input.
+  setTimeLimit(elapsed = 60, transient = TRUE)
+  on.exit(setTimeLimit(elapsed = Inf), add = TRUE)
+  run <- shoot(df, seed = 1)
+  expect_s3_class(run, "tx_run")
+  expect_equal(run$spec_count, 0L)
+  expect_null(run$highlighted_spec)
+  expect_false(run$shippable)
+})
+
+test_that("terminal = TRUE forwards output flags and modifier mode", {
+  seen <- NULL
+  testthat::local_mocked_bindings(
+    spawn_shoot_in_terminal = function(df, ...) {
+      seen <<- list(...)
+      invisible(NULL)
+    }
+  )
+  shoot(mtcars, mpg ~ wt, seed = 3, terminal = TRUE,
+        manuscript = TRUE, interactive_modifiers = TRUE, powerpoint = TRUE)
+  expect_true(seen$manuscript)
+  expect_true(seen$interactive_modifiers)
+  expect_true(seen$powerpoint)
+  expect_false(seen$funding)
+  expect_equal(seen$seed, 3)
+})

@@ -76,7 +76,15 @@ shoot <- function(df,
 
   if (isTRUE(terminal)) {
     return(spawn_shoot_in_terminal(df, formula = formula, seed = seed,
-                                    depth = depth, ...))
+                                    depth = depth,
+                                    interactive_modifiers = interactive_modifiers,
+                                    abstract           = abstract,
+                                    manuscript         = manuscript,
+                                    presentation       = presentation,
+                                    reviewer_response  = reviewer_response,
+                                    graphical_abstract = graphical_abstract,
+                                    funding            = funding,
+                                    ...))
   }
 
   # Internal test seam: `prompt_fn` drives tactical_pause without a real
@@ -246,8 +254,15 @@ shoot <- function(df,
   # host is slow enough that end_time has already passed -- otherwise
   # the trace gets truncated and grid_hash stops being deterministic in
   # `seed + budget`. CRAN's MKL builder is slow enough to hit this.
-  while (state$spec_count < cap || Sys.time() < end_time) {
-    if (state$spec_count >= cap) {
+  #
+  # `search_exhausted` ends the fit phase when next_spec() has nothing
+  # left to offer (a data frame with no usable predictors): no later
+  # iteration can produce a spec, so only the wall-clock clause keeps
+  # the loop alive from there.
+  search_exhausted <- FALSE
+  while ((!search_exhausted && state$spec_count < cap) ||
+         Sys.time() < end_time) {
+    if (search_exhausted || state$spec_count >= cap) {
       # Fitting done; just let the animation finish out the budget.
       # 50ms keeps CPU low and is well under the 300ms mascot tick.
       Sys.sleep(0.05)
@@ -279,6 +294,7 @@ shoot <- function(df,
       if (n_picked == 0L) {
         # Search exhausted before cap. Fall into the animate-out path
         # rather than breaking, so the bar still fills the budget.
+        search_exhausted <- TRUE
         Sys.sleep(0.05)
       } else {
         length(batch_specs) <- n_picked
@@ -502,9 +518,12 @@ parse_shoot_inputs <- function(df, formula, depth) {
     outcome <- names(df)[which(is_num)[1]]
     predictors <- setdiff(names(df), outcome)
   } else {
-    parts <- as.character(stats::terms(formula))
+    # `data = df` lets terms() expand a `.` on the right-hand side into
+    # the remaining columns of df.
+    tt <- stats::terms(formula, data = df)
+    parts <- as.character(tt)
     outcome <- parts[2]
-    predictors <- all.vars(formula)[-1]
+    predictors <- all.vars(tt)[-1]
   }
   list(outcome = outcome, predictors = predictors)
 }
