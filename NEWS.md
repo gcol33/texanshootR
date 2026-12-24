@@ -1,3 +1,27 @@
+# texanshootR (development version)
+
+## Bug fixes
+
+* `shoot()`: columns whose names are not syntactic R names (`my var`,
+  `2nd`) are now fitted. Their names were pasted into the formula text
+  unquoted, so every specification that used one failed to parse.
+* `shoot()`: a one-sided formula, and an outcome that is neither numeric
+  nor logical (a factor, a character column), are input errors. The run
+  used to spend its whole budget and return without a usable result, or
+  fit the integer codes of a factor.
+* `shoot()`: a computed outcome (`log(y) ~ x`) goes through the same
+  restrictions and outcome constructions as a column outcome.
+* Two runs started within the same second no longer share a `run_id`;
+  the later one gets a `-2`, `-3`, ... suffix instead of overwriting the
+  earlier run record.
+* A shippable run whose career data is not saved (a non-interactive
+  session without `options(texanshootR.consent = TRUE)`, a declined
+  prompt, `texanshootR.save_enabled = FALSE`) no longer announces
+  "Publication chain opened"; the run and the `abstract()` error both
+  say why nothing is saved.
+* `log` and `sqrt` transforms of a predictor with values outside their
+  domain no longer emit "NaNs produced" warnings.
+
 # texanshootR 0.1.1
 
 ## Bug fixes
