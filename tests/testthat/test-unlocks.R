@@ -158,3 +158,14 @@ test_that("progress() tier labels agree with the chain's tier table", {
   out <- capture.output(progress())
   expect_true(any(grepl("presentation\\(\\) +requires Postdoc$", out)))
 })
+
+test_that("progress() lists the gated functions in unlock order", {
+  set_chain_length(1L)
+  out <- capture.output(obj <- progress())
+  fns <- vapply(obj$rows, `[[`, character(1), "fn")
+  expect_equal(fns, texanshootR:::CHAIN_STAGES[-1L])
+  at <- vapply(paste0("  ", fns, "()"), function(s) {
+    which(startsWith(out, s))
+  }, integer(1))
+  expect_false(is.unsorted(at, strictly = TRUE))
+})
