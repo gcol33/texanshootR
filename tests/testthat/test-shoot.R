@@ -70,7 +70,7 @@ test_that("a `.` on the formula right-hand side expands to the other columns", {
 test_that("shoot() returns once the budget is spent when no spec can be built", {
   withr::local_options(texanshootR.budget = 1)
   df <- data.frame(y = c(0.3, -1.2, 0.8, 1.9, -0.4, 0.1, 2.2, -0.7))
-  # Guard: the pre-fix loop never left the fit phase on this input.
+  # A loop that never leaves the fit phase fails here instead of hanging.
   setTimeLimit(elapsed = 60, transient = TRUE)
   on.exit(setTimeLimit(elapsed = Inf), add = TRUE)
   run <- shoot(df, seed = 1)
