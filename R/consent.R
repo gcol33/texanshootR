@@ -19,10 +19,16 @@ consent_ok <- function(d) {
   # Honor an explicit consent option even in interactive sessions.
   if (isTRUE(getOption("texanshootR.consent", FALSE))) return(TRUE)
 
+  # A declined prompt holds for the rest of the session, so one run asks
+  # once rather than once per save file.
+  if (d %in% .tx$consent_declined) return(FALSE)
+
   prompt <- paste0(
     "texanshootR would like to persist career data to:\n  ", d,
     "\nAllow? [y/N]: "
   )
   ans <- tolower(trimws(readline(prompt)))
-  isTRUE(ans %in% c("y", "yes"))
+  ok <- isTRUE(ans %in% c("y", "yes"))
+  if (!ok) .tx$consent_declined <- c(.tx$consent_declined, d)
+  ok
 }

@@ -27,10 +27,10 @@ ensure_save_dir <- function() {
   if (!dir.exists(d)) {
     if (!consent_ok(d)) return(NULL)
     dir.create(file.path(d, "runs"), recursive = TRUE, showWarnings = FALSE)
-    write_meta(default_meta(d))
+    write_meta_file(default_meta(d), d)
   } else {
     if (!file.exists(file.path(d, "meta.json"))) {
-      write_meta(default_meta(d))
+      write_meta_file(default_meta(d), d)
     }
     if (!dir.exists(file.path(d, "runs"))) {
       dir.create(file.path(d, "runs"), showWarnings = FALSE)
@@ -87,10 +87,16 @@ read_meta <- function() {
   meta
 }
 
+# Goes through ensure_save_dir() like every other writer, so the save
+# directory is only ever created after consent_ok().
 write_meta <- function(meta) {
-  d <- save_dir()
+  d <- ensure_save_dir()
   if (is.null(d)) return(invisible(NULL))
-  if (!dir.exists(d)) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  write_meta_file(meta, d)
+}
+
+# Serialise meta into an existing save directory `d`.
+write_meta_file <- function(meta, d) {
   meta$last_seen <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   jsonlite::write_json(
     meta,
