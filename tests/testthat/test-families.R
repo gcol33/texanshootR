@@ -363,3 +363,15 @@ test_that("classify_outcome distinguishes the four shapes", {
   expect_equal(texanshootR:::classify_outcome(NULL), "unknown")
   expect_equal(texanshootR:::classify_outcome(letters), "unknown")
 })
+
+test_that("n_dropped counts the predictors left out of the fitted subset", {
+  spec <- texanshootR:::new_spec(c("wt", "hp"))
+  spec$subset_full <- "cyl,disp,hp,drat,wt"
+  res <- texanshootR:::fit_lm(mtcars, "mpg", spec)
+  expect_setequal(res$dropped, c("cyl", "disp", "drat"))
+  expect_equal(res$n_dropped, 3L)
+
+  full <- texanshootR:::new_spec(c("wt", "hp"))
+  full$subset_full <- "wt,hp"
+  expect_equal(texanshootR:::fit_lm(mtcars, "mpg", full)$n_dropped, 0L)
+})

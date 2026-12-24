@@ -63,12 +63,12 @@ build_model_frame <- function(df, outcome, spec, y_override = NULL) {
 # NA propagation) into a single banner number.
 spec_metadata <- function(df, spec, n_used) {
   used <- if (is.null(n_used)) nrow(df) else as.integer(n_used)
+  dropped <- setdiff(unlist(strsplit(
+    spec$subset_full %||% paste(spec$subset, collapse = ","), ",")),
+    spec$subset)
   list(
-    dropped              = setdiff(unlist(strsplit(
-      spec$subset_full %||% paste(spec$subset, collapse = ","), ",")),
-      spec$subset),
-    n_dropped            = length(spec$subset_full %||% character()) -
-                            length(spec$subset),
+    dropped              = dropped,
+    n_dropped            = length(dropped),
     rows_excluded        = max(0L, as.integer(nrow(df) - used)),
     restriction          = spec$restriction,
     outcome_construction = spec$outcome_construction,
