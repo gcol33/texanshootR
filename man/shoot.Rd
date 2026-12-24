@@ -23,8 +23,11 @@ shoot(
 \arguments{
 \item{df}{A data frame.}
 
-\item{formula}{Optional formula. When \code{NULL}, the first numeric
-column is used as the outcome and all other columns as predictors.}
+\item{formula}{Optional two-sided formula, \code{outcome ~ predictors}.
+The outcome must be numeric or logical; it may be computed
+(\code{log(y) ~ x}). Column names that are not syntactic R names are
+written in backticks. When \code{NULL}, the first numeric column is used
+as the outcome and all other columns as predictors.}
 
 \item{seed}{Integer seed. When \code{NULL}, a random seed is generated
 and stored on the returned run.}

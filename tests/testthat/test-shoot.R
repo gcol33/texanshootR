@@ -96,3 +96,51 @@ test_that("terminal = TRUE forwards output flags and modifier mode", {
   expect_false(seen$funding)
   expect_equal(seen$seed, 3)
 })
+
+test_that("a one-sided formula is an input error", {
+  expect_error(shoot(mtcars, ~ wt + hp, depth = "demo"),
+               "left-hand side")
+  expect_error(shoot(mtcars, "mpg ~ wt", depth = "demo"),
+               "must be a formula")
+})
+
+test_that("an outcome that is not a number is an input error", {
+  expect_error(shoot(iris, Species ~ Sepal.Length, depth = "demo"),
+               "must be a numeric or logical vector, not factor")
+  d <- transform(mtcars, lab = rownames(mtcars))
+  expect_error(shoot(d, lab ~ wt, depth = "demo"), "not character")
+  expect_error(shoot(mtcars, nope ~ wt, depth = "demo"),
+               "cannot be computed from `df`")
+  expect_error(shoot(mtcars, cbind(mpg, wt) ~ hp, depth = "demo"),
+               "numeric or logical vector")
+})
+
+test_that("logical and computed outcomes are accepted", {
+  d <- transform(mtcars, heavy = wt > 3)
+  parsed <- texanshootR:::parse_shoot_inputs(d, heavy ~ hp + disp, "default")
+  expect_equal(parsed$outcome, "heavy")
+  run <- shoot(d, heavy ~ hp + disp, depth = "demo", seed = 1)
+  expect_false(is.null(run$highlighted_spec))
+
+  parsed <- texanshootR:::parse_shoot_inputs(mtcars, log(mpg) ~ wt, "default")
+  expect_equal(parsed$outcome, "log(mpg)")
+  expect_equal(parsed$predictors, "wt")
+  expect_equal(parsed$df[["log(mpg)"]], log(mtcars$mpg))
+  run <- shoot(mtcars, log(mpg) ~ wt + hp, depth = "demo", seed = 1)
+  expect_equal(run$highlighted_spec$formula, "`log(mpg)` ~ wt + hp")
+  ref <- summary(stats::lm(log(mpg) ~ wt + hp, mtcars))
+  expect_equal(run$highlighted_spec$r_squared, ref$r.squared)
+
+  # Variables of the left-hand side are not predictors.
+  parsed <- texanshootR:::parse_shoot_inputs(mtcars, mpg / wt ~ hp + disp,
+                                             "default")
+  expect_equal(parsed$predictors, c("hp", "disp"))
+})
+
+test_that("a backquoted outcome is carried by its column name", {
+  d <- mtcars
+  names(d)[names(d) == "mpg"] <- "miles per gallon"
+  parsed <- texanshootR:::parse_shoot_inputs(d, `miles per gallon` ~ wt,
+                                             "default")
+  expect_equal(parsed$outcome, "miles per gallon")
+})

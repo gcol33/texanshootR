@@ -26,8 +26,11 @@
 #' produces abstract, manuscript, and presentation.
 #'
 #' @param df A data frame.
-#' @param formula Optional formula. When `NULL`, the first numeric
-#'   column is used as the outcome and all other columns as predictors.
+#' @param formula Optional two-sided formula, `outcome ~ predictors`.
+#'   The outcome must be numeric or logical; it may be computed
+#'   (`log(y) ~ x`). Column names that are not syntactic R names are
+#'   written in backticks. When `NULL`, the first numeric column is used
+#'   as the outcome and all other columns as predictors.
 #' @param seed Integer seed. When `NULL`, a random seed is generated
 #'   and stored on the returned run.
 #' @param depth `"default"` for the full search; `"demo"` for a
@@ -113,6 +116,7 @@ shoot <- function(df,
   set.seed(seed)
 
   parsed <- parse_shoot_inputs(df, formula, depth)
+  df         <- parsed$df
   outcome    <- parsed$outcome
   predictors <- parsed$predictors
 
@@ -518,14 +522,48 @@ parse_shoot_inputs <- function(df, formula, depth) {
     outcome <- names(df)[which(is_num)[1]]
     predictors <- setdiff(names(df), outcome)
   } else {
+    if (!inherits(formula, "formula")) {
+      stop("`formula` must be a formula such as `y ~ x1 + x2`.",
+           call. = FALSE)
+    }
     # `data = df` lets terms() expand a `.` on the right-hand side into
     # the remaining columns of df.
     tt <- stats::terms(formula, data = df)
-    parts <- as.character(tt)
-    outcome <- parts[2]
-    predictors <- all.vars(tt)[-1]
+    if (attr(tt, "response") == 0L) {
+      stop("`formula` needs an outcome on its left-hand side, as in ",
+           "`y ~ x1 + x2`; got `", deparse1(formula), "`.", call. = FALSE)
+    }
+    lhs <- tt[[2L]]
+    outcome <- if (is.name(lhs)) as.character(lhs) else deparse1(lhs)
+    y <- tryCatch(eval(lhs, df, environment(formula)),
+                  error = function(e) {
+                    stop("The outcome `", outcome, "` cannot be computed ",
+                         "from `df`: ", conditionMessage(e), call. = FALSE)
+                  })
+    check_outcome(y, outcome, nrow(df))
+    # A computed left-hand side (`log(y)`) becomes a column named by its
+    # own text. The outcome is then a column in every case, which is what
+    # restrictions, outcome constructions and outcome coercions act on.
+    if (!is.name(lhs)) df[[outcome]] <- y
+    predictors <- setdiff(all.vars(stats::delete.response(tt)),
+                          all.vars(lhs))
   }
-  list(outcome = outcome, predictors = predictors)
+  list(df = df, outcome = outcome, predictors = predictors)
+}
+
+# Every fitter regresses a number. A logical outcome counts as 0/1, as
+# in stats::lm(); a factor or character outcome has no such reading, and
+# its integer codes would be fitted as if they were measurements.
+check_outcome <- function(y, outcome, n) {
+  if (!(is.numeric(y) || is.logical(y)) || is.matrix(y)) {
+    stop("The outcome `", outcome, "` must be a numeric or logical vector, ",
+         "not ", class(y)[1L], ".", call. = FALSE)
+  }
+  if (length(y) != n) {
+    stop("The outcome `", outcome, "` has ", length(y), " values for ", n,
+         " rows of `df`.", call. = FALSE)
+  }
+  invisible(y)
 }
 
 # UI tick: redraw heartbeat / blip / loading according to elapsed
