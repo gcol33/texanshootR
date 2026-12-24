@@ -23,3 +23,4 @@
 ^sidecars$
 ^\.run.*$
 ^CITATION\.cff$
+^\.gitattributes$
