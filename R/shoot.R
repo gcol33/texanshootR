@@ -174,7 +174,7 @@ shoot <- function(df,
   # Demo path: one fit, no theatre, fast.
   if (depth == "demo") {
     spec <- new_spec(utils::head(predictors, 2L))
-    spec$subset_full <- paste(predictors, collapse = ",")
+    spec$subset_full <- predictors
     spec$family <- select_family(career_level, escalating = FALSE,
                                   outcome   = outcome_vec,
                                   available = family_pool)
@@ -283,7 +283,7 @@ shoot <- function(df,
         search <- pick$state
         spec   <- pick$spec
         if (is.null(spec)) break
-        spec$subset_full <- paste(predictors, collapse = ",")
+        spec$subset_full <- predictors
         spec$family <- pick_spec_family(state, career_level, outcome_vec,
                                          family_pool, escalating = FALSE)
         spec <- apply_model_form(spec)
@@ -431,7 +431,7 @@ shoot <- function(df,
         for (i in seq_len(this_batch)) {
           spec <- wildcard_spec(d2, outcome, predictors)
           if (is.null(spec)) break
-          spec$subset_full <- paste(predictors, collapse = ",")
+          spec$subset_full <- predictors
           spec$family <- pick_spec_family(state, career_level,
                                            derived_outcome_vec, family_pool,
                                            escalating = TRUE)

@@ -54,6 +54,55 @@ new_spec <- function(subset,
 
 subset_key <- function(spec) paste(sort(spec$subset), collapse = ",")
 
+# ---- formula text ---------------------------------------------------
+#
+# Specs carry column names as plain strings; these helpers are the only
+# place where a name becomes formula text. A name that is not a
+# syntactic R name ("my var", "2nd", "if") is backquoted, as
+# stats::reformulate() requires of its term labels; a syntactic name is
+# returned unchanged.
+
+formula_name <- function(x) {
+  vapply(x, function(v) deparse1(as.name(v), backtick = TRUE),
+         character(1), USE.NAMES = FALSE)
+}
+
+# Interaction term for a set of columns, in sorted order so that a pair
+# has one spelling.
+interaction_term <- function(vars) {
+  paste(formula_name(sort(vars)), collapse = ":")
+}
+
+# Column names behind an interaction term, read off its parse tree: the
+# inverse of interaction_term().
+interaction_vars <- function(term) all.vars(str2lang(term))
+
+# Right-hand side text for main-effect terms plus interaction terms.
+# `terms` is formula text already (see formula_name()).
+spec_rhs_text <- function(terms, interactions = character()) {
+  its <- interactions[nzchar(interactions)]
+  if (length(terms) == 0L && length(its) == 0L) return("1")
+  if (length(terms) == 0L) terms <- "1"
+  paste(c(terms, its), collapse = " + ")
+}
+
+# Right-hand side text for a predictor subset given by column name.
+spec_rhs <- function(subset, interactions = character()) {
+  spec_rhs_text(formula_name(subset), interactions)
+}
+
+# Formula text of the term a polynomial / spline model_form puts in
+# place of its bare predictor. NULL for every other model_form.
+model_form_wrap <- function(model_form) {
+  if (is.null(model_form) || is.null(model_form$var)) return(NULL)
+  v <- formula_name(model_form$var)
+  switch(model_form$kind %||% "",
+    polynomial = sprintf("poly(%s, %d)", v, model_form$degree %||% 2L),
+    spline     = sprintf("splines::ns(%s, df = %d)", v, model_form$df %||% 3L),
+    NULL
+  )
+}
+
 # Initial pool: one identity-only spec per non-empty subset of size 1..k,
 # in random order so the shooter doesn't grind methodically.
 seed_specs <- function(df, outcome, predictors, max_subset_size = 4L) {
@@ -87,8 +136,7 @@ perturb_spec <- function(spec, kind, df, outcome) {
     }
   } else if (kind == "interaction" && length(s$subset) >= 2L) {
     pair <- sample(s$subset, 2L)
-    s$interactions <- unique(c(s$interactions,
-                               paste(sort(pair), collapse = ":")))
+    s$interactions <- unique(c(s$interactions, interaction_term(pair)))
   } else if (kind == "restriction") {
     pick <- sample_restriction(df, outcome, s)
     if (!is.null(pick)) s$restriction <- pick
@@ -205,6 +253,15 @@ next_spec <- function(state, df, outcome, predictors,
        spec  = wildcard_spec(df, outcome, predictors, max_subset_size))
 }
 
+# `fn(x)` where `inside` holds, NA elsewhere. `fn` only ever sees values
+# of its domain, so it has nothing to warn about.
+on_domain <- function(x, inside, fn) {
+  out <- rep(NA_real_, length(x))
+  ok  <- !is.na(inside) & inside
+  out[ok] <- fn(x[ok])
+  out
+}
+
 # Apply transformations + restriction + outcome construction to a data
 # frame and return the modified copy plus the formula string for the
 # spec.
@@ -217,8 +274,8 @@ materialise_spec <- function(df, outcome, spec) {
     x <- d[[var]]
     if (!is.numeric(x)) next
     d[[var]] <- switch(t,
-      log   = ifelse(x > 0, log(x), NA_real_),
-      sqrt  = ifelse(x >= 0, sqrt(x), NA_real_),
+      log   = on_domain(x, x > 0, log),
+      sqrt  = on_domain(x, x >= 0, sqrt),
       scale = as.numeric(scale(x)),
       x
     )
@@ -233,25 +290,14 @@ materialise_spec <- function(df, outcome, spec) {
   # existing model.frame / model.matrix path materialises the basis at
   # fit time. Other model_form sub-kinds (robust, family_swap,
   # random_effect) are fitter-level and don't touch the RHS here.
-  predictor_terms <- spec$subset
-  mf <- spec$model_form
-  if (!is.null(mf) && mf$kind %in% c("polynomial", "spline") &&
-      !is.null(mf$var) && mf$var %in% predictor_terms) {
-    idx <- which(predictor_terms == mf$var)
-    predictor_terms[idx] <- if (mf$kind == "polynomial") {
-      sprintf("poly(%s, %d)", mf$var, mf$degree %||% 2L)
-    } else {
-      sprintf("splines::ns(%s, df = %d)", mf$var, mf$df %||% 3L)
-    }
+  predictor_terms <- formula_name(spec$subset)
+  wrap <- model_form_wrap(spec$model_form)
+  if (!is.null(wrap)) {
+    predictor_terms[spec$subset == spec$model_form$var] <- wrap
   }
 
-  rhs <- if (length(predictor_terms) == 0L) "1"
-         else paste(predictor_terms, collapse = " + ")
-  if (any(nzchar(spec$interactions))) {
-    its <- spec$interactions[nzchar(spec$interactions)]
-    rhs <- paste(rhs, paste(its, collapse = " + "), sep = " + ")
-  }
-  formula_str <- paste(outcome, "~", rhs)
+  formula_str <- paste(formula_name(outcome), "~",
+                       spec_rhs_text(predictor_terms, spec$interactions))
 
   list(df = d, formula = formula_str)
 }
@@ -330,9 +376,8 @@ apply_restriction <- function(d, outcome, restriction, spec) {
     d_clean <- d[stats::complete.cases(d[, needed, drop = FALSE]), ,
                  drop = FALSE]
     if (nrow(d_clean) < 30L) return(d)
-    rhs <- if (length(spec$subset)) paste(spec$subset, collapse = " + ")
-           else "1"
-    f <- tryCatch(stats::as.formula(paste(outcome, "~", rhs)),
+    f <- tryCatch(stats::as.formula(paste(formula_name(outcome), "~",
+                                          spec_rhs(spec$subset))),
                   error = function(e) NULL)
     if (is.null(f)) return(d)
     fit <- tryCatch(stats::lm(f, data = d_clean), error = function(e) NULL)

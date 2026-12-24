@@ -1,6 +1,6 @@
 test_that("fit_spec dispatches lm by default", {
   spec <- texanshootR:::new_spec(c("wt", "hp"))
-  spec$subset_full <- "wt,hp,cyl"
+  spec$subset_full <- c("wt", "hp", "cyl")
   r <- texanshootR:::fit_spec(mtcars, "mpg", spec)
   expect_type(r, "list")
   expect_equal(r$family, "lm")
@@ -13,7 +13,7 @@ test_that("fit_spec dispatches glm when spec asks for it", {
                                   family = list(fitter = "glm",
                                                  family = "gaussian",
                                                  link   = "identity"))
-  spec$subset_full <- "wt,hp,cyl"
+  spec$subset_full <- c("wt", "hp", "cyl")
   r <- texanshootR:::fit_spec(mtcars, "mpg", spec)
   expect_type(r, "list")
   expect_match(r$family, "^glm:gaussian:identity")
@@ -29,7 +29,7 @@ test_that("fit_glm handles binary outcome with logit", {
                                   family = list(fitter = "glm",
                                                  family = "binomial",
                                                  link   = "logit"))
-  spec$subset_full <- "wt,hp"
+  spec$subset_full <- c("wt", "hp")
   r <- texanshootR:::fit_spec(d, "am", spec)  # am is 0/1
   expect_type(r, "list")
   expect_match(r$family, "^glm:binomial:logit")
@@ -42,7 +42,7 @@ test_that("fit_glm handles count outcome with poisson log", {
                                   family = list(fitter = "glm",
                                                  family = "poisson",
                                                  link   = "log"))
-  spec$subset_full <- "wt,hp"
+  spec$subset_full <- c("wt", "hp")
   r <- texanshootR:::fit_spec(d, "cyl", spec)
   expect_type(r, "list")
   expect_match(r$family, "^glm:poisson:log")
@@ -54,7 +54,7 @@ test_that("fit_glm rejects out-of-domain outcomes (poisson on negatives)", {
                                   family = list(fitter = "glm",
                                                  family = "poisson",
                                                  link   = "log"))
-  spec$subset_full <- "wt,hp"
+  spec$subset_full <- c("wt", "hp")
   expect_null(texanshootR:::fit_spec(d, "neg", spec))
 })
 
@@ -66,7 +66,7 @@ test_that("fit_glm with median_dichotomize coerces a continuous outcome", {
                                                  link   = "logit",
                                                  outcome_coerce =
                                                    "median_dichotomize"))
-  spec$subset_full <- "wt,hp"
+  spec$subset_full <- c("wt", "hp")
   r <- texanshootR:::fit_spec(d, "mpg", spec)
   expect_type(r, "list")
   expect_match(r$family, "median_dichotomize")
@@ -113,7 +113,7 @@ test_that("select_family in escalation prefers glm and may flail", {
 test_that("fit_gam fits a smooth-term model on a continuous outcome", {
   spec <- texanshootR:::new_spec(c("wt", "hp"),
                                   family = list(fitter = "gam"))
-  spec$subset_full <- "wt,hp,cyl"
+  spec$subset_full <- c("wt", "hp", "cyl")
   r <- texanshootR:::fit_spec(mtcars, "mpg", spec)
   expect_type(r, "list")
   expect_match(r$family, "^gam:gaussian:identity")
@@ -128,7 +128,7 @@ test_that("fit_gam fits a smooth-term model on a continuous outcome", {
 test_that("fit_gam falls back to parametric terms for low-cardinality predictors", {
   spec <- texanshootR:::new_spec(c("am", "wt"),
                                   family = list(fitter = "gam"))
-  spec$subset_full <- "am,wt"
+  spec$subset_full <- c("am", "wt")
   r <- texanshootR:::fit_spec(mtcars, "mpg", spec)
   expect_type(r, "list")
   # am has only two levels — must NOT be wrapped in s().
@@ -160,7 +160,7 @@ test_that("fit_glmm fits a random-intercept model when a grouping factor exists"
   d$gear_g <- factor(d$gear)
   spec <- texanshootR:::new_spec(c("wt", "hp"),
                                   family = list(fitter = "glmm"))
-  spec$subset_full <- "wt,hp,cyl,gear_g"
+  spec$subset_full <- c("wt", "hp", "cyl", "gear_g")
   r <- texanshootR:::fit_spec(d, "mpg", spec)
   expect_type(r, "list")
   expect_match(r$family, "^glmm:gaussian:identity")
@@ -181,7 +181,7 @@ test_that("fit_glmm recovers a meaningful between-group variance", {
   d <- data.frame(y = y, x = x, group = group)
   spec <- texanshootR:::new_spec("x",
                                   family = list(fitter = "glmm"))
-  spec$subset_full <- "x,group"
+  spec$subset_full <- c("x", "group")
   r <- texanshootR:::fit_spec(d, "y", spec)
   expect_type(r, "list")
   # Strong group signal should drive a small p-value.
@@ -195,7 +195,7 @@ test_that("fit_glmm returns NULL when no grouping factor is available", {
   d <- mtcars[, c("mpg", "wt", "hp")]
   spec <- texanshootR:::new_spec(c("wt", "hp"),
                                   family = list(fitter = "glmm"))
-  spec$subset_full <- "wt,hp"
+  spec$subset_full <- c("wt", "hp")
   expect_null(texanshootR:::fit_spec(d, "mpg", spec))
 })
 
@@ -229,7 +229,7 @@ test_that("fit_sem fits a mediation model and reports the Sobel p-value", {
   spec <- texanshootR:::new_spec(c("x", "m"),
                                   family = list(fitter = "sem",
                                                  model  = "mediation"))
-  spec$subset_full <- "x,m"
+  spec$subset_full <- c("x", "m")
   r <- texanshootR:::fit_spec(d, "y", spec)
   expect_type(r, "list")
   expect_equal(r$family, "sem:mediation")
@@ -251,7 +251,7 @@ test_that("fit_sem returns a non-significant Sobel when there is no mediation", 
   d <- data.frame(y = y, x = x, m = m)
   spec <- texanshootR:::new_spec(c("x", "m"),
                                   family = list(fitter = "sem"))
-  spec$subset_full <- "x,m"
+  spec$subset_full <- c("x", "m")
   r <- texanshootR:::fit_spec(d, "y", spec)
   expect_type(r, "list")
   expect_gt(r$p_value, 0.05)
@@ -268,7 +268,7 @@ test_that("fit_sem accepts extra subset entries as Y-equation covariates", {
   set.seed(93)
   spec <- texanshootR:::new_spec(c("wt", "hp", "cyl"),
                                   family = list(fitter = "sem"))
-  spec$subset_full <- "wt,hp,cyl"
+  spec$subset_full <- c("wt", "hp", "cyl")
   r <- texanshootR:::fit_spec(mtcars, "mpg", spec)
   expect_type(r, "list")
   expect_equal(r$family, "sem:mediation")
@@ -302,7 +302,7 @@ test_that("fit_cor reports a Pearson correlation and its p-value", {
 test_that("fit_cor requires exactly one predictor", {
   spec <- texanshootR:::new_spec(c("wt", "hp"),
                                   family = list(fitter = "cor"))
-  spec$subset_full <- "wt,hp"
+  spec$subset_full <- c("wt", "hp")
   expect_null(texanshootR:::fit_spec(mtcars, "mpg", spec))
 })
 
@@ -366,12 +366,12 @@ test_that("classify_outcome distinguishes the four shapes", {
 
 test_that("n_dropped counts the predictors left out of the fitted subset", {
   spec <- texanshootR:::new_spec(c("wt", "hp"))
-  spec$subset_full <- "cyl,disp,hp,drat,wt"
+  spec$subset_full <- c("cyl", "disp", "hp", "drat", "wt")
   res <- texanshootR:::fit_lm(mtcars, "mpg", spec)
   expect_setequal(res$dropped, c("cyl", "disp", "drat"))
   expect_equal(res$n_dropped, 3L)
 
   full <- texanshootR:::new_spec(c("wt", "hp"))
-  full$subset_full <- "wt,hp"
+  full$subset_full <- c("wt", "hp")
   expect_equal(texanshootR:::fit_lm(mtcars, "mpg", full)$n_dropped, 0L)
 })

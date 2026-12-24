@@ -85,7 +85,7 @@ test_that("materialise_spec wraps polynomial / spline predictors in RHS", {
 test_that("fit_rlm returns a well-formed result row", {
   d <- make_phase2_df()
   spec <- texanshootR:::new_spec(c("x1", "x2"))
-  spec$subset_full <- "x1,x2"
+  spec$subset_full <- c("x1", "x2")
   spec$family <- list(fitter = "rlm")
   r <- texanshootR:::fit_spec(d, "y", spec)
   expect_type(r, "list")

@@ -131,22 +131,17 @@ describe_spec <- function(spec) {
   if (is.null(lead)) main else paste(lead, main)
 }
 
-# Rewrite poly(var, k) and splines::ns(var, df = k) terms back to bare
-# `var` for the methods-paragraph rendering. The formula was built by
-# materialise_spec via string concatenation -- it was never deparsed
-# user code -- so a structural string substitution is safe here.
+# Rewrite the poly(var, k) / splines::ns(var, df = k) term back to bare
+# `var` for the methods-paragraph rendering. materialise_spec() wrote
+# that term as model_form_wrap(model_form), so the same text is what
+# gets replaced.
 strip_model_form_wraps <- function(f, model_form) {
-  if (is.null(model_form) || is.null(model_form$var)) return(f)
-  var <- model_form$var
-  if (identical(model_form$kind, "polynomial")) {
-    pat <- sprintf("poly\\(\\Q%s\\E,\\s*\\d+\\)", var)
-    return(sub(pat, var, f))
-  }
-  if (identical(model_form$kind, "spline")) {
-    pat <- sprintf("splines::ns\\(\\Q%s\\E,\\s*df\\s*=\\s*\\d+\\)", var)
-    return(sub(pat, var, f))
-  }
-  f
+  wrap <- model_form_wrap(model_form)
+  if (is.null(wrap)) return(f)
+  pos <- regexpr(wrap, f, fixed = TRUE)
+  if (pos < 0L) return(f)
+  paste0(substr(f, 1L, pos - 1L), formula_name(model_form$var),
+         substr(f, pos + nchar(wrap), nchar(f)))
 }
 
 oxford_join <- function(x) {

@@ -51,8 +51,8 @@ build_model_frame <- function(df, outcome, spec, y_override = NULL) {
   if (is.null(mf) || nrow(mf) < length(spec$subset) + 5L) return(NULL)
   X <- tryCatch(stats::model.matrix(f, data = mf), error = function(e) NULL)
   if (is.null(X)) return(NULL)
-  y <- mf[[outcome]]
-  list(mf = mf, X = X, y = y, formula = mat$formula)
+  y <- stats::model.response(mf)
+  list(mf = mf, X = X, y = unname(y), formula = mat$formula)
 }
 
 # Family-independent metadata block, attached after the numeric fit.
@@ -63,9 +63,7 @@ build_model_frame <- function(df, outcome, spec, y_override = NULL) {
 # NA propagation) into a single banner number.
 spec_metadata <- function(df, spec, n_used) {
   used <- if (is.null(n_used)) nrow(df) else as.integer(n_used)
-  dropped <- setdiff(unlist(strsplit(
-    spec$subset_full %||% paste(spec$subset, collapse = ","), ",")),
-    spec$subset)
+  dropped <- setdiff(spec$subset_full %||% spec$subset, spec$subset)
   list(
     dropped              = dropped,
     n_dropped            = length(dropped),
@@ -387,7 +385,7 @@ build_gam_design <- function(d, spec, outcome) {
         penalty_blocks[[length(penalty_blocks) + 1L]] <- second_diff_penalty(ncol(B))
         smoothed      <- c(smoothed, v)
         formula_terms <- c(formula_terms,
-                            sprintf("s(%s, k = %d)", v, k))
+                            sprintf("s(%s, k = %d)", formula_name(v), k))
         next
       }
       M <- matrix(x, ncol = 1L, dimnames = list(NULL, v))
@@ -402,12 +400,12 @@ build_gam_design <- function(d, spec, outcome) {
     }
     blocks[[length(blocks) + 1L]]                 <- M
     penalty_blocks[[length(penalty_blocks) + 1L]] <- matrix(0, ncol(M), ncol(M))
-    formula_terms <- c(formula_terms, v)
+    formula_terms <- c(formula_terms, formula_name(v))
   }
 
   if (length(spec$interactions) && any(nzchar(spec$interactions))) {
     for (it in spec$interactions[nzchar(spec$interactions)]) {
-      vars <- strsplit(it, ":")[[1]]
+      vars <- interaction_vars(it)
       vars <- vars[vars %in% names(d)]
       if (length(vars) < 2L) next
       cols <- lapply(vars, function(v) {
@@ -428,7 +426,8 @@ build_gam_design <- function(d, spec, outcome) {
   if (length(formula_terms) == 0L) formula_terms <- "1"
 
   list(X = X, S = S, smoothed = smoothed,
-       formula = paste(outcome, "~", paste(formula_terms, collapse = " + ")))
+       formula = paste(formula_name(outcome), "~",
+                       paste(formula_terms, collapse = " + ")))
 }
 
 # Cubic B-spline basis with k columns, knots placed at evenly-spaced
@@ -537,14 +536,9 @@ fit_glmm <- function(df, outcome, spec) {
   # AIC = -2 ll + 2 * (p_fixed + 2 variance components).
   aic_val <- -2 * ll + 2 * (ncol(X) + 2L)
 
-  fixed_rhs <- if (length(spec$subset) == 0L) "1"
-               else paste(spec$subset, collapse = " + ")
-  if (length(spec$interactions) && any(nzchar(spec$interactions))) {
-    its <- spec$interactions[nzchar(spec$interactions)]
-    fixed_rhs <- paste(fixed_rhs, paste(its, collapse = " + "),
-                        sep = " + ")
-  }
-  formula_str <- sprintf("%s ~ %s + (1 | %s)", outcome, fixed_rhs, group)
+  formula_str <- sprintf("%s ~ %s + (1 | %s)", formula_name(outcome),
+                         spec_rhs(spec$subset, spec$interactions),
+                         formula_name(group))
 
   c(list(
     formula     = formula_str,
@@ -587,7 +581,7 @@ build_glmm_design <- function(d, spec, outcome, group) {
 
   if (length(spec$interactions) && any(nzchar(spec$interactions))) {
     for (it in spec$interactions[nzchar(spec$interactions)]) {
-      vars <- strsplit(it, ":")[[1]]
+      vars <- interaction_vars(it)
       vars <- vars[vars %in% names(d) & vars != group]
       if (length(vars) < 2L) next
       cols <- lapply(vars, function(v) {
@@ -784,7 +778,8 @@ fit_cor <- function(df, outcome, spec) {
   fam_label <- sprintf("cor:%s", method)
 
   c(list(
-    formula     = sprintf("%s ~ %s", outcome, pred),
+    formula     = sprintf("%s ~ %s", formula_name(outcome),
+                          formula_name(pred)),
     n           = n,
     n_terms     = 2L,
     r_squared   = r2,
