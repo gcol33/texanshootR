@@ -17,7 +17,7 @@ NULL
 
 confirm <- function(prompt, force) {
   if (isTRUE(force)) return(TRUE)
-  if (!interactive()) {
+  if (!can_prompt()) {
     stop("Refusing to reset state in a non-interactive session ",
          "without `force = TRUE`.", call. = FALSE)
   }

@@ -103,13 +103,15 @@ test_that("an existing directory without meta.json needs consent too", {
 test_that("a declined prompt is asked once and forgotten by a reset", {
   d <- file.path(tempfile("tx-declined-"), "texanshootR")
   withr::local_options(texanshootR.save_dir = d, texanshootR.consent = FALSE)
-  local_mocked_bindings(interactive = function() TRUE, .package = "base")
   asked <- 0L
   answer <- FALSE
-  local_mocked_bindings(ask_yes_no = function(prompt) {
-    asked <<- asked + 1L
-    answer
-  })
+  local_mocked_bindings(
+    can_prompt = function() TRUE,
+    ask_yes_no = function(prompt) {
+      asked <<- asked + 1L
+      answer
+    }
+  )
 
   shoot(mtcars, depth = "demo", seed = 1)
   shoot(mtcars, depth = "demo", seed = 2)

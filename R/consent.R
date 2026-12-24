@@ -20,7 +20,7 @@ consent_status <- function(d) {
   # An explicit opt-in holds in interactive and non-interactive sessions.
   if (isTRUE(getOption("texanshootR.consent", FALSE))) return("granted")
 
-  if (!interactive()) return("non_interactive")
+  if (!can_prompt()) return("non_interactive")
 
   # A declined prompt holds for the rest of the session, so one run asks
   # once rather than once per save file.
@@ -28,6 +28,9 @@ consent_status <- function(d) {
 
   "ask"
 }
+
+# Whether someone is there to answer a prompt.
+can_prompt <- function() interactive()
 
 ask_yes_no <- function(prompt) {
   ans <- tolower(trimws(readline(prompt)))
