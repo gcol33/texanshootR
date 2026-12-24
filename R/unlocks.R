@@ -18,13 +18,8 @@ GENERATOR_STAGE <- list(
 # Retained for legacy progress() rows and tests that reference tier
 # labels. Derived from chain index: the lowest tier at which each
 # stage's chain length becomes unlocked.
-UNLOCK_REGISTRY <- list(
-  manuscript         = "Postdoc",
-  reviewer_response  = "Senior Scientist",
-  graphical_abstract = "Senior Scientist",
-  presentation       = "Senior Scientist",
-  funding            = "PI"
-)
+UNLOCK_REGISTRY <- as.list(stats::setNames(CHAIN_TIER_BY_LENGTH[-1L],
+                                           CHAIN_STAGES[-1L]))
 
 tier_index <- function(level) {
   tiers <- unique(CHAIN_TIER_BY_LENGTH)

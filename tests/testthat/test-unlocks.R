@@ -146,3 +146,15 @@ test_that("progress() returns a tx_progress overview with chain fields", {
   expect_equal(obj$chain_length, 2L)
   expect_true(is.numeric(obj$xp))
 })
+
+test_that("progress() tier labels agree with the chain's tier table", {
+  for (i in seq_along(texanshootR:::CHAIN_STAGES)[-1L]) {
+    stage <- texanshootR:::CHAIN_STAGES[[i]]
+    expect_equal(texanshootR:::UNLOCK_REGISTRY[[stage]],
+                 texanshootR:::CHAIN_TIER_BY_LENGTH[[i]])
+  }
+  # presentation() unlocks at chain length 3, which is still Postdoc.
+  set_chain_length(2L)
+  out <- capture.output(progress())
+  expect_true(any(grepl("presentation\\(\\) +requires Postdoc$", out)))
+})
