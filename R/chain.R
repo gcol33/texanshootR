@@ -189,10 +189,15 @@ require_chain_stage <- function(stage, run) {
 
   ac <- meta$active_chain
   if (is.null(ac)) {
+    why <- unsaved_reason()
     msg <- paste0(stage, "() requires:\n",
                   "an active publication chain\n\n",
                   "Active chain:\n",
-                  "none. Run shoot() and clear p <= 0.05 first.")
+                  if (is.null(why))
+                    "none. Run shoot() and clear p <= 0.05 first."
+                  else
+                    paste0("none. A chain is kept in the saved career, ",
+                           "and nothing is saved: ", why, "."))
     stop(tx_chain_error("no_active_chain", msg,
                         list(stage = stage)))
   }
@@ -255,6 +260,15 @@ say_chain_flavor <- function(phase, mascot_state) {
     error = function(e) NULL
   )
   if (!is.null(draw)) say(draw$text)
+}
+
+# A shippable run whose chain could not be stored: say so instead of
+# announcing a chain that the output generators will not find.
+say_chain_unsaved <- function() {
+  why <- unsaved_reason() %||% "the save directory could not be written"
+  say(sprintf("Shippable, but no publication chain opened: nothing is saved (%s).",
+              why))
+  invisible()
 }
 
 say_chain_opened <- function(meta) {

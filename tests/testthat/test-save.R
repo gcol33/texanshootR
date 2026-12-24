@@ -38,3 +38,46 @@ test_that("a consented fresh save dir receives meta and the run record", {
   expect_length(list.files(file.path(d, "runs")), 1L)
   expect_equal(texanshootR:::read_meta()$runs_count, 1L)
 })
+
+test_that("an unsaved shippable run does not announce a chain and says why", {
+  skip_if(interactive())
+  d <- file.path(tempfile("tx-noconsent-"), "texanshootR")
+  withr::local_options(texanshootR.save_dir = d,
+                       texanshootR.consent  = FALSE,
+                       texanshootR.quiet    = FALSE)
+  out <- capture.output(run <- shoot(mtcars, mpg ~ wt, depth = "demo",
+                                     seed = 1))
+  expect_true(run$shippable)
+  expect_false(any(grepl("Publication chain opened", out, fixed = TRUE)))
+  expect_true(any(grepl("texanshootR.consent = TRUE", out, fixed = TRUE)))
+
+  err <- tryCatch(abstract(run), tx_chain_error = identity)
+  expect_s3_class(err, "tx_chain_error")
+  expect_equal(err$reason, "no_active_chain")
+  expect_match(conditionMessage(err), "texanshootR.consent = TRUE",
+               fixed = TRUE)
+  expect_false(dir.exists(d))
+})
+
+test_that("a saved shippable run still announces its chain", {
+  d <- file.path(tempfile("tx-consent-"), "texanshootR")
+  withr::local_options(texanshootR.save_dir = d,
+                       texanshootR.consent  = TRUE,
+                       texanshootR.quiet    = FALSE)
+  out <- capture.output(run <- shoot(mtcars, mpg ~ wt, depth = "demo",
+                                     seed = 1))
+  expect_true(any(grepl("Publication chain opened", out, fixed = TRUE)))
+  expect_null(texanshootR:::unsaved_reason())
+})
+
+test_that("consent_status names why a directory cannot be written", {
+  d <- file.path(tempfile("tx-status-"), "texanshootR")
+  withr::local_options(texanshootR.save_dir = d, texanshootR.consent = TRUE)
+  expect_equal(texanshootR:::consent_status(d), "granted")
+  withr::local_options(texanshootR.consent = FALSE)
+  skip_if(interactive())
+  expect_equal(texanshootR:::consent_status(d), "non_interactive")
+  withr::local_options(texanshootR.save_enabled = FALSE)
+  expect_equal(texanshootR:::consent_status(d), "disabled")
+  expect_match(texanshootR:::unsaved_reason(), "save_enabled", fixed = TRUE)
+})

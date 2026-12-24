@@ -177,6 +177,10 @@ To pre-consent (CI, scripts, the impatient):
 options(texanshootR.consent = TRUE)
 ```
 
+A non-interactive session (`Rscript`, knitr, CI) cannot prompt. Without
+this option it saves nothing, so no publication chain opens and
+`abstract(run)` reports that nothing is saved.
+
 ## Resetting
 
 Should circumstances call for a fresh start — a new institution, a

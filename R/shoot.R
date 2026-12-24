@@ -738,7 +738,7 @@ finalize_run <- function(state, df, outcome, predictors, results, trace,
   # `career impact:` line.
   run$run_index <- as.integer(meta$runs_count %||% 0L)
   run$promoted  <- isTRUE(attr(meta, "promoted"))
-  write_meta(meta)
+  saved <- !is.null(write_meta(meta))
   write_run_record(run)
   write_recent_buffer(state$recent_buf)
 
@@ -747,7 +747,9 @@ finalize_run <- function(state, df, outcome, predictors, results, trace,
 
   if (open_tui) ui_session_close(ui)
 
-  if (isTRUE(shippable)) say_chain_opened(meta)
+  if (isTRUE(shippable)) {
+    if (saved) say_chain_opened(meta) else say_chain_unsaved()
+  }
 
   if (isTRUE(attr(meta, "promoted"))) {
     say(sprintf("Career advancement detected. %s -> %s",
@@ -757,8 +759,6 @@ finalize_run <- function(state, df, outcome, predictors, results, trace,
   invisible(run)
 }
 
-numeric_summary <- function(df) {
-  out <- list()
 # Run identifier: the start time to the second, plus a counter suffix
 # ("-2", "-3", ...) when that second already holds a run, either issued
 # earlier in this session or stored in the save directory. The id names
@@ -778,6 +778,8 @@ unique_run_id <- function(started) {
   id
 }
 
+numeric_summary <- function(df) {
+  out <- list()
   for (n in names(df)) {
     x <- df[[n]]
     if (is.numeric(x)) {

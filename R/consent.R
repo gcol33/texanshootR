@@ -4,24 +4,34 @@
 # implies the user accepted the package by installing it; we still
 # prompt the first time).
 
-consent_ok <- function(d) {
-  if (!isTRUE(opt("texanshootR.save_enabled"))) return(FALSE)
+# Where consent for writing to `d` stands, without prompting:
+#   "granted"          writes may go ahead
+#   "disabled"         `texanshootR.save_enabled` is off
+#   "non_interactive"  no prompt is possible and `texanshootR.consent`
+#                      is not set
+#   "declined"         the prompt was answered "no" in this session
+#   "ask"              an interactive session that has not been asked yet
+consent_status <- function(d) {
+  if (!isTRUE(opt("texanshootR.save_enabled"))) return("disabled")
 
   # If a meta.json already exists at d, consent is implied.
-  if (file.exists(file.path(d, "meta.json"))) return(TRUE)
+  if (file.exists(file.path(d, "meta.json"))) return("granted")
 
-  # Non-interactive sessions require an explicit opt-in *with*
-  # `texanshootR.consent = TRUE`; otherwise we don't write.
-  if (!interactive()) {
-    return(isTRUE(getOption("texanshootR.consent", FALSE)))
-  }
+  # An explicit opt-in holds in interactive and non-interactive sessions.
+  if (isTRUE(getOption("texanshootR.consent", FALSE))) return("granted")
 
-  # Honor an explicit consent option even in interactive sessions.
-  if (isTRUE(getOption("texanshootR.consent", FALSE))) return(TRUE)
+  if (!interactive()) return("non_interactive")
 
   # A declined prompt holds for the rest of the session, so one run asks
   # once rather than once per save file.
-  if (d %in% .tx$consent_declined) return(FALSE)
+  if (d %in% .tx$consent_declined) return("declined")
+
+  "ask"
+}
+
+consent_ok <- function(d) {
+  status <- consent_status(d)
+  if (status != "ask") return(status == "granted")
 
   prompt <- paste0(
     "texanshootR would like to persist career data to:\n  ", d,
@@ -31,4 +41,21 @@ consent_ok <- function(d) {
   ok <- isTRUE(ans %in% c("y", "yes"))
   if (!ok) .tx$consent_declined <- c(.tx$consent_declined, d)
   ok
+}
+
+# One clause naming why nothing is saved, or NULL when saving works (or
+# an interactive prompt is still to come). Without a save there is no
+# career, no run log and no publication chain, so the callers that
+# report one of those missing use this to say what would change it.
+unsaved_reason <- function() {
+  d <- save_dir()
+  status <- if (is.null(d)) "disabled" else consent_status(d)
+  switch(status,
+    disabled        = "options(texanshootR.save_enabled) is FALSE",
+    non_interactive = paste0("this session is non-interactive and ",
+                             "options(texanshootR.consent = TRUE) is not set"),
+    declined        = paste0("the save prompt was declined in this session; ",
+                             "options(texanshootR.consent = TRUE) allows saving"),
+    NULL
+  )
 }
